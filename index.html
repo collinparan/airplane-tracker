@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Airplane Tracker</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0f172a;
+            color: #e2e8f0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            background: #1e293b;
+            border-bottom: 1px solid #334155;
+            padding: 12px 24px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        header h1 {
+            font-size: 20px;
+            font-weight: 700;
+            color: #38bdf8;
+            white-space: nowrap;
+        }
+
+        header h1 span { color: #94a3b8; font-weight: 400; }
+
+        .search-box {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex: 1;
+            min-width: 280px;
+        }
+
+        .search-box input {
+            background: #0f172a;
+            border: 1px solid #475569;
+            color: #f1f5f9;
+            padding: 8px 14px;
+            border-radius: 6px;
+            font-size: 15px;
+            width: 200px;
+            text-transform: uppercase;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .search-box input:focus { border-color: #38bdf8; }
+
+        .search-box input::placeholder { color: #64748b; text-transform: none; }
+
+        button {
+            background: #0ea5e9;
+            color: #fff;
+            border: none;
+            padding: 8px 18px;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+            white-space: nowrap;
+        }
+
+        button:hover { background: #0284c7; }
+        button:disabled { background: #475569; cursor: not-allowed; }
+
+        .btn-secondary {
+            background: #334155;
+        }
+        .btn-secondary:hover { background: #475569; }
+
+        .auto-refresh {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+            color: #94a3b8;
+            margin-left: auto;
+        }
+
+        .auto-refresh input[type="checkbox"] {
+            accent-color: #0ea5e9;
+            width: 16px;
+            height: 16px;
+        }
+
+        .main-content {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        #map {
+            flex: 1;
+            min-height: 400px;
+        }
+
+        .sidebar {
+            width: 360px;
+            background: #1e293b;
+            border-left: 1px solid #334155;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .info-panel {
+            padding: 20px;
+        }
+
+        .info-panel h2 {
+            font-size: 16px;
+            color: #94a3b8;
+            margin-bottom: 16px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .status-msg {
+            padding: 16px 20px;
+            font-size: 14px;
+            color: #94a3b8;
+            text-align: center;
+        }
+
+        .status-msg.error { color: #f87171; }
+        .status-msg.searching { color: #fbbf24; }
+
+        .aircraft-header {
+            padding: 20px;
+            border-bottom: 1px solid #334155;
+        }
+
+        .aircraft-header .tail {
+            font-size: 28px;
+            font-weight: 700;
+            color: #38bdf8;
+        }
+
+        .aircraft-header .type {
+            font-size: 15px;
+            color: #94a3b8;
+            margin-top: 4px;
+        }
+
+        .data-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1px;
+            background: #334155;
+            border-top: 1px solid #334155;
+            border-bottom: 1px solid #334155;
+        }
+
+        .data-cell {
+            background: #1e293b;
+            padding: 14px 16px;
+        }
+
+        .data-cell .label {
+            font-size: 11px;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 4px;
+        }
+
+        .data-cell .value {
+            font-size: 18px;
+            font-weight: 600;
+            color: #f1f5f9;
+        }
+
+        .data-cell .unit {
+            font-size: 12px;
+            color: #94a3b8;
+            font-weight: 400;
+        }
+
+        .history-section {
+            padding: 20px;
+        }
+
+        .history-section h3 {
+            font-size: 13px;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 12px;
+        }
+
+        .history-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #334155;
+            font-size: 13px;
+        }
+
+        .history-item .time { color: #94a3b8; }
+        .history-item .coords { color: #cbd5e1; font-family: monospace; }
+
+        .welcome-screen {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            text-align: center;
+            padding: 40px;
+        }
+
+        .welcome-screen .icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+        }
+
+        .welcome-screen p {
+            color: #94a3b8;
+            font-size: 14px;
+            line-height: 1.6;
+            max-width: 260px;
+        }
+
+        .welcome-screen .examples {
+            margin-top: 16px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            justify-content: center;
+        }
+
+        .welcome-screen .example-btn {
+            background: #0f172a;
+            border: 1px solid #334155;
+            color: #cbd5e1;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        .welcome-screen .example-btn:hover {
+            border-color: #38bdf8;
+            color: #38bdf8;
+        }
+
+        .live-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(34, 197, 94, 0.15);
+            color: #22c55e;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .live-badge .dot {
+            width: 8px;
+            height: 8px;
+            background: #22c55e;
+            border-radius: 50%;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        .last-updated {
+            font-size: 12px;
+            color: #64748b;
+            padding: 12px 20px;
+            border-top: 1px solid #334155;
+            margin-top: auto;
+        }
+
+        @media (max-width: 768px) {
+            .main-content { flex-direction: column; }
+            .sidebar { width: 100%; max-height: 50vh; }
+            #map { min-height: 300px; }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>Airplane Tracker <span>by Tail Number</span></h1>
+    <div class="search-box">
+        <input type="text" id="tailInput" placeholder="e.g. N12345 or A7-BCA" maxlength="10" />
+        <button id="trackBtn" onclick="startTracking()">Track</button>
+        <button class="btn-secondary" id="stopBtn" onclick="stopTracking()" style="display:none;">Stop</button>
+    </div>
+    <div class="auto-refresh">
+        <input type="checkbox" id="autoRefresh" checked />
+        <label for="autoRefresh">Auto-refresh (15s)</label>
+    </div>
+</header>
+
+<div class="main-content">
+    <div id="map"></div>
+    <div class="sidebar" id="sidebar">
+        <div class="welcome-screen" id="welcomeScreen">
+            <div class="icon">&#9992;&#65039;</div>
+            <p>Enter an aircraft tail number (registration) above to start tracking its live position.</p>
+            <div class="examples">
+                <button class="example-btn" onclick="quickSearch('N673DL')">N673DL</button>
+                <button class="example-btn" onclick="quickSearch('G-XLEA')">G-XLEA</button>
+                <button class="example-btn" onclick="quickSearch('D-AIBL')">D-AIBL</button>
+                <button class="example-btn" onclick="quickSearch('A7-BCA')">A7-BCA</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ============================================================
+    //  State
+    // ============================================================
+    var map, marker, pathLine, trackingInterval;
+    var currentIcao24 = null;
+    var currentTail = null;
+    var positionHistory = [];
+    var aircraftInfo = {};
+
+    // ============================================================
+    //  Map setup
+    // ============================================================
+    map = L.map('map', { zoomControl: true }).setView([39.5, -98.35], 4);
+
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap &copy; CARTO',
+        maxZoom: 19
+    }).addTo(map);
+
+    // Custom airplane icon
+    function createPlaneIcon(heading) {
+        return L.divIcon({
+            className: '',
+            html: '<div style="font-size:28px; transform:rotate(' + (heading || 0) + 'deg); filter:drop-shadow(0 0 4px rgba(56,189,248,0.6));">&#9992;&#65039;</div>',
+            iconSize: [28, 28],
+            iconAnchor: [14, 14]
+        });
+    }
+
+    // ============================================================
+    //  API helpers
+    // ============================================================
+
+    // Step 1: Convert tail number to ICAO24 hex via adsbdb (free, no key)
+    function lookupIcao24(tailNumber) {
+        var url = 'https://api.adsbdb.com/v0/registration/' + encodeURIComponent(tailNumber);
+        return fetch(url)
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data.response && data.response.aircraft) {
+                    var ac = data.response.aircraft;
+                    aircraftInfo = {
+                        type: ac.type || 'Unknown',
+                        icaoType: ac.icao_type || '',
+                        manufacturer: ac.manufacturer || '',
+                        owner: ac.registered_owner || 'Unknown',
+                        country: ac.registered_owner_country_name || '',
+                        modeS: ac.mode_s || ''
+                    };
+                    return ac.mode_s ? ac.mode_s.toLowerCase() : null;
+                }
+                return null;
+            });
+    }
+
+    // Step 2: Get live position from OpenSky Network (free, no key)
+    function getLivePosition(icao24) {
+        var url = 'https://opensky-network.org/api/states/all?icao24=' + icao24;
+        return fetch(url)
+            .then(function(r) {
+                if (!r.ok) throw new Error('OpenSky returned ' + r.status);
+                return r.json();
+            })
+            .then(function(data) {
+                if (data.states && data.states.length > 0) {
+                    var s = data.states[0];
+                    return {
+                        icao24: s[0],
+                        callsign: (s[1] || '').trim(),
+                        country: s[2],
+                        longitude: s[5],
+                        latitude: s[6],
+                        altitude: s[7],          // barometric, meters
+                        onGround: s[8],
+                        velocity: s[9],           // m/s
+                        heading: s[10],
+                        verticalRate: s[11],
+                        geoAltitude: s[13],
+                        squawk: s[14],
+                        timestamp: s[3] || data.time
+                    };
+                }
+                return null;
+            });
+    }
+
+    // Fallback: try OpenSky by callsign (sometimes callsign ≈ tail)
+    function searchByCallsign(tail) {
+        var callsign = tail.replace('-', '').toUpperCase();
+        var url = 'https://opensky-network.org/api/states/all?icao24=&callsign=' + callsign;
+        // The OpenSky API doesn't support callsign filtering directly in this way,
+        // so we do a broad search and filter client-side for small result sets.
+        // This is a best-effort fallback.
+        return fetch('https://opensky-network.org/api/states/all')
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (!data.states) return null;
+                var match = data.states.find(function(s) {
+                    var cs = (s[1] || '').trim().toUpperCase();
+                    return cs === callsign || cs === tail.toUpperCase();
+                });
+                if (match) {
+                    return {
+                        icao24: match[0],
+                        callsign: (match[1] || '').trim(),
+                        country: match[2],
+                        longitude: match[5],
+                        latitude: match[6],
+                        altitude: match[7],
+                        onGround: match[8],
+                        velocity: match[9],
+                        heading: match[10],
+                        verticalRate: match[11],
+                        geoAltitude: match[13],
+                        squawk: match[14],
+                        timestamp: match[3] || data.time
+                    };
+                }
+                return null;
+            });
+    }
+
+    // ============================================================
+    //  Core tracking logic
+    // ============================================================
+    function startTracking() {
+        var tail = document.getElementById('tailInput').value.trim().toUpperCase();
+        if (!tail) return;
+
+        stopTracking();
+        currentTail = tail;
+        positionHistory = [];
+        aircraftInfo = {};
+
+        showStatus('searching', 'Looking up ' + tail + '...');
+        document.getElementById('trackBtn').disabled = true;
+
+        lookupIcao24(tail).then(function(icao24) {
+            if (icao24) {
+                currentIcao24 = icao24;
+                return fetchAndUpdate();
+            } else {
+                // Fallback: try callsign search
+                showStatus('searching', 'Not found in registry. Trying live callsign search...');
+                return searchByCallsign(tail).then(function(pos) {
+                    if (pos) {
+                        currentIcao24 = pos.icao24;
+                        updateDisplay(pos);
+                        scheduleRefresh();
+                    } else {
+                        showStatus('error', 'Aircraft "' + tail + '" not found. It may be on the ground, out of ADS-B coverage, or the registration may be different. Try without dashes (e.g., N12345).');
+                    }
+                });
+            }
+        }).catch(function(err) {
+            console.error(err);
+            showStatus('error', 'Error: ' + err.message + '. The APIs may be rate-limited — wait a moment and retry.');
+        }).finally(function() {
+            document.getElementById('trackBtn').disabled = false;
+        });
+    }
+
+    function fetchAndUpdate() {
+        if (!currentIcao24) return Promise.resolve();
+
+        return getLivePosition(currentIcao24).then(function(pos) {
+            if (pos && pos.latitude != null && pos.longitude != null) {
+                updateDisplay(pos);
+                scheduleRefresh();
+            } else {
+                showAircraftInfoOnly();
+                showStatus('error',
+                    '"' + currentTail + '" found in registry (' + (aircraftInfo.type || 'Unknown type') + ') but no live position data. The aircraft is likely on the ground or outside ADS-B coverage.'
+                );
+                document.getElementById('stopBtn').style.display = 'none';
+            }
+        });
+    }
+
+    function scheduleRefresh() {
+        document.getElementById('stopBtn').style.display = '';
+        if (document.getElementById('autoRefresh').checked) {
+            trackingInterval = setInterval(function() {
+                if (!currentIcao24) return;
+                getLivePosition(currentIcao24).then(function(pos) {
+                    if (pos && pos.latitude != null) updateDisplay(pos);
+                }).catch(function() {}); // silent retry
+            }, 15000);
+        }
+    }
+
+    function stopTracking() {
+        if (trackingInterval) clearInterval(trackingInterval);
+        trackingInterval = null;
+        document.getElementById('stopBtn').style.display = 'none';
+        if (marker) { map.removeLayer(marker); marker = null; }
+        if (pathLine) { map.removeLayer(pathLine); pathLine = null; }
+    }
+
+    // ============================================================
+    //  Display
+    // ============================================================
+    function updateDisplay(pos) {
+        // Record history
+        positionHistory.push({
+            lat: pos.latitude,
+            lng: pos.longitude,
+            alt: pos.altitude,
+            time: pos.timestamp
+        });
+
+        // Update marker
+        if (marker) map.removeLayer(marker);
+        marker = L.marker([pos.latitude, pos.longitude], {
+            icon: createPlaneIcon(pos.heading)
+        }).addTo(map);
+
+        marker.bindPopup(
+            '<b>' + currentTail + '</b><br>' +
+            (pos.callsign ? 'Callsign: ' + pos.callsign + '<br>' : '') +
+            'Alt: ' + formatAlt(pos.altitude) + '<br>' +
+            'Speed: ' + formatSpeed(pos.velocity)
+        );
+
+        // Draw path
+        if (pathLine) map.removeLayer(pathLine);
+        if (positionHistory.length > 1) {
+            var latlngs = positionHistory.map(function(p) { return [p.lat, p.lng]; });
+            pathLine = L.polyline(latlngs, {
+                color: '#38bdf8',
+                weight: 2,
+                opacity: 0.7,
+                dashArray: '6, 8'
+            }).addTo(map);
+        }
+
+        // Center map
+        map.setView([pos.latitude, pos.longitude], Math.max(map.getZoom(), 7));
+
+        // Build sidebar
+        var sb = document.getElementById('sidebar');
+        var groundStatus = pos.onGround ? ' (On Ground)' : '';
+
+        var html = '';
+
+        // Header
+        html += '<div class="aircraft-header">';
+        html += '<div style="display:flex; justify-content:space-between; align-items:center;">';
+        html += '<span class="tail">' + currentTail + '</span>';
+        html += '<span class="live-badge"><span class="dot"></span> LIVE</span>';
+        html += '</div>';
+        html += '<div class="type">' + (aircraftInfo.manufacturer ? aircraftInfo.manufacturer + ' ' : '') + (aircraftInfo.type || pos.callsign || '') + groundStatus + '</div>';
+        if (aircraftInfo.owner) {
+            html += '<div class="type">' + aircraftInfo.owner + (aircraftInfo.country ? ' (' + aircraftInfo.country + ')' : '') + '</div>';
+        }
+        html += '</div>';
+
+        // Data grid
+        html += '<div class="data-grid">';
+        html += dataCell('Altitude', formatAlt(pos.altitude), 'ft');
+        html += dataCell('Ground Speed', formatSpeed(pos.velocity), 'kts');
+        html += dataCell('Heading', pos.heading != null ? Math.round(pos.heading) + '&deg;' : '--', '');
+        html += dataCell('Vert. Rate', pos.verticalRate != null ? (pos.verticalRate > 0 ? '+' : '') + Math.round(pos.verticalRate * 196.85) : '--', 'fpm');
+        html += dataCell('Latitude', pos.latitude ? pos.latitude.toFixed(4) : '--', '');
+        html += dataCell('Longitude', pos.longitude ? pos.longitude.toFixed(4) : '--', '');
+        html += dataCell('Squawk', pos.squawk || '--', '');
+        html += dataCell('ICAO24', currentIcao24 ? currentIcao24.toUpperCase() : '--', '');
+        html += '</div>';
+
+        // Position history
+        if (positionHistory.length > 1) {
+            html += '<div class="history-section">';
+            html += '<h3>Position History (' + positionHistory.length + ' points)</h3>';
+            var recent = positionHistory.slice(-8).reverse();
+            recent.forEach(function(p) {
+                html += '<div class="history-item">';
+                html += '<span class="time">' + formatTime(p.time) + '</span>';
+                html += '<span class="coords">' + p.lat.toFixed(3) + ', ' + p.lng.toFixed(3) + '</span>';
+                html += '</div>';
+            });
+            html += '</div>';
+        }
+
+        // Last updated
+        html += '<div class="last-updated">Last updated: ' + new Date().toLocaleTimeString() + '</div>';
+
+        sb.innerHTML = html;
+    }
+
+    function showAircraftInfoOnly() {
+        var sb = document.getElementById('sidebar');
+        var html = '<div class="aircraft-header">';
+        html += '<span class="tail">' + currentTail + '</span>';
+        html += '<div class="type">' + (aircraftInfo.manufacturer ? aircraftInfo.manufacturer + ' ' : '') + (aircraftInfo.type || '') + '</div>';
+        if (aircraftInfo.owner) {
+            html += '<div class="type">' + aircraftInfo.owner + (aircraftInfo.country ? ' (' + aircraftInfo.country + ')' : '') + '</div>';
+        }
+        html += '</div>';
+        sb.innerHTML = html;
+    }
+
+    function showStatus(type, msg) {
+        var sb = document.getElementById('sidebar');
+        var existing = sb.querySelector('.status-msg');
+        var el = existing || document.createElement('div');
+        el.className = 'status-msg ' + type;
+        el.textContent = msg;
+        if (!existing) sb.appendChild(el);
+    }
+
+    // ============================================================
+    //  Helpers
+    // ============================================================
+    function dataCell(label, value, unit) {
+        return '<div class="data-cell"><div class="label">' + label + '</div><div class="value">' + value + (unit ? ' <span class="unit">' + unit + '</span>' : '') + '</div></div>';
+    }
+
+    function formatAlt(meters) {
+        if (meters == null) return '--';
+        return Math.round(meters * 3.28084).toLocaleString();
+    }
+
+    function formatSpeed(ms) {
+        if (ms == null) return '--';
+        return Math.round(ms * 1.944);
+    }
+
+    function formatTime(ts) {
+        if (!ts) return '--';
+        return new Date(ts * 1000).toLocaleTimeString();
+    }
+
+    function quickSearch(tail) {
+        document.getElementById('tailInput').value = tail;
+        startTracking();
+    }
+
+    // Enter key support
+    document.getElementById('tailInput').addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') startTracking();
+    });
+
+    // Toggle auto-refresh
+    document.getElementById('autoRefresh').addEventListener('change', function() {
+        if (this.checked && currentIcao24 && !trackingInterval) {
+            scheduleRefresh();
+        } else if (!this.checked && trackingInterval) {
+            clearInterval(trackingInterval);
+            trackingInterval = null;
+        }
+    });
+</script>
+
+</body>
+</html>
